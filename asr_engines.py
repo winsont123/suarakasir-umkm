@@ -1,4 +1,5 @@
 import glob
+import hashlib
 import io
 import os
 import re
@@ -26,7 +27,7 @@ def dedup_adjacent_words(text: str) -> str:
 
 
 def trim_edges_only(wav: np.ndarray, sr: int = 16000, top_db: float = 30.0) -> np.ndarray:
-    """Potong hening awal/akhir dengan NumPy murni (setara librosa.effects.trim)."""
+    """Potong hening awal dan akhir dengan NumPy murni."""
     if wav is None or len(wav) == 0:
         return wav
     frame_len, hop = 1024, 256
@@ -66,17 +67,27 @@ def load_audio_16k_from_bytes(audio_bytes: bytes) -> np.ndarray:
         return wav.astype(np.float32)
 
 
+def _file_sha256_short(path: str, length: int = 12) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()[:length]
+
+
 def resolve_production_assets():
     model_dir = LOCAL_MODEL_DIR if os.path.exists(os.path.join(LOCAL_MODEL_DIR, "model.bin")) else None
     catalog_path = LOCAL_CATALOG_PATH if os.path.exists(LOCAL_CATALOG_PATH) else None
+    source_label = "Lokal"
 
     if model_dir is None or catalog_path is None:
+        source_label = f"HF Hub ({HF_REPO_ID})"
         cache_dir = snapshot_download(
             repo_id=HF_REPO_ID,
             allow_patterns=["*m3_whisper*", "*catalog*.json"],
         )
         if model_dir is None:
-            bins = glob.glob(os.path.join(cache_dir, "**", "model.bin"), recursive=True)
+            bins = sorted(glob.glob(os.path.join(cache_dir, "**", "model.bin"), recursive=True))
             m3_v1_bins = [b for b in bins if "v2" not in b.lower() and "lora" not in b.lower()]
             chosen = m3_v1_bins[0] if m3_v1_bins else (bins[0] if bins else None)
             if not chosen:
@@ -93,14 +104,28 @@ def resolve_production_assets():
                 )
             catalog_path = cats[0]
 
-    return model_dir, catalog_path
+    return model_dir, catalog_path, source_label
 
 
 class ProductionASR:
     """Engine ASR produksi terkunci pada M3-v1 (Whisper-small Full FT CT2 int8)."""
 
-    def __init__(self, model_dir: str):
+    def __init__(self, model_dir: str, source_label: str = "Lokal"):
         self.model_dir = model_dir
+        model_bin = os.path.join(model_dir, "model.bin")
+        size_mb = round(os.path.getsize(model_bin) / (1024 * 1024), 2) if os.path.exists(model_bin) else 0.0
+        sha_short = _file_sha256_short(model_bin) if os.path.exists(model_bin) else "unknown"
+
+        self.model_info = {
+            "source": source_label,
+            "folder_name": os.path.basename(os.path.normpath(model_dir)),
+            "full_path": model_dir,
+            "model_bin_mb": size_mb,
+            "sha256_short": sha_short,
+            "compute_type": "int8 (CPU)",
+        }
+        print(f"[SUARAKASIR] Loaded ASR Model: {self.model_info}", flush=True)
+
         self.model = WhisperModel(
             model_dir,
             device="cpu",

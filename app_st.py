@@ -8,7 +8,7 @@ from asr_engines import ProductionASR, resolve_production_assets
 from rag_v2 import SuaraKasirRAG
 
 st.set_page_config(
-    page_title="SuaraKasir — Kasir Suara UMKM",
+    page_title="SuaraKasir | Kasir Suara UMKM",
     page_icon="🧾",
     layout="centered",
 )
@@ -16,8 +16,8 @@ st.set_page_config(
 
 @st.cache_resource(show_spinner="Menyiapkan mesin SuaraKasir...")
 def load_engines():
-    model_dir, catalog_path = resolve_production_assets()
-    asr = ProductionASR(model_dir)
+    model_dir, catalog_path, source_label = resolve_production_assets()
+    asr = ProductionASR(model_dir, source_label=source_label)
     rag = SuaraKasirRAG(catalog_path)
     return asr, rag
 
@@ -27,7 +27,7 @@ def format_rp(amount: int) -> str:
 
 
 def merge_into_cart(new_items):
-    """Gabungkan pesanan baru ke keranjang berjalan (produk + satuan sama dijumlahkan)."""
+    """Gabungkan pesanan baru ke keranjang berjalan."""
     for item in new_items:
         matched = False
         for existing in st.session_state.cart:
@@ -54,7 +54,7 @@ def build_receipt_text(cart, total_rp: int) -> str:
             f"  {it['Jumlah']} {it['Satuan']} x {format_rp(it['Harga Satuan'])} = {format_rp(it['Subtotal'])}"
         )
     lines.extend([
-        "------------------------------------",
+        "....................................",
         f"TOTAL TAGIHAN : {format_rp(total_rp)}",
         "====================================",
         "   Terima kasih telah berbelanja!   ",
@@ -62,7 +62,15 @@ def build_receipt_text(cart, total_rp: int) -> str:
     return "\n".join(lines)
 
 
-# Inisialisasi state keranjang & riwayat peringatan
+def reset_transaction():
+    st.session_state.cart = []
+    st.session_state.last_transcript = ""
+    st.session_state.last_unknown = []
+    st.session_state.last_audio_hash = None
+    st.session_state.reset_counter += 1
+
+
+# Inisialisasi state
 if "cart" not in st.session_state:
     st.session_state.cart = []
 if "last_transcript" not in st.session_state:
@@ -71,12 +79,14 @@ if "last_unknown" not in st.session_state:
     st.session_state.last_unknown = []
 if "last_audio_hash" not in st.session_state:
     st.session_state.last_audio_hash = None
+if "reset_counter" not in st.session_state:
+    st.session_state.reset_counter = 0
 
 asr, rag = load_engines()
 
 # === HEADER UMKM ===
 st.title("🧾 SuaraKasir")
-st.caption("Kasir pintar berbasis suara untuk UMKM — sebutkan pesanan, struk langsung tercatat otomatis.")
+st.caption("Kasir pintar berbasis suara untuk UMKM. Sebutkan pesanan, struk langsung tercatat otomatis.")
 
 tab_kasir, tab_katalog = st.tabs(["🎙️ Kasir Suara", "📦 Daftar Katalog & Harga"])
 
@@ -86,10 +96,13 @@ tab_kasir, tab_katalog = st.tabs(["🎙️ Kasir Suara", "📦 Daftar Katalog & 
 with tab_kasir:
     st.markdown("#### 1. Sebutkan Pesanan Pelanggan")
     st.info(
-        "Contoh: *\"Surya dua belas dua bungkus sama kapal api mix tiga renteng, terus dua lembar panadol\"*"
+        'Contoh: *"Surya dua belas dua bungkus sama kapal api mix tiga renteng, terus dua lembar panadol"*'
     )
 
-    audio_val = st.audio_input("Tekan ikon mikrofon untuk mulai merekam pesanan")
+    audio_val = st.audio_input(
+        "Tekan ikon mikrofon untuk mulai merekam pesanan",
+        key=f"audio_in_{st.session_state.reset_counter}",
+    )
 
     if audio_val is not None:
         audio_bytes = audio_val.getvalue()
@@ -110,11 +123,12 @@ with tab_kasir:
             elif not result["unknown_items"]:
                 st.warning("Suara belum terbaca sebagai pesanan. Coba ucapkan lebih dekat ke mikrofon.")
 
-    # Fallback input teks (berguna jika perangkat tanpa mic atau tes cepat)
+    # Fallback input teks
     with st.expander("⌨️ Atau ketik pesanan manual (opsional)"):
         manual_txt = st.text_input(
             "Ketik kalimat pesanan",
             placeholder="Contoh: dua dus aqua enam ratus mili sama satu lembar panadol",
+            key=f"manual_txt_{st.session_state.reset_counter}",
         )
         if st.button("Catat Pesanan Teks", use_container_width=True) and manual_txt.strip():
             result = rag.extract_order(manual_txt.strip())
@@ -122,11 +136,11 @@ with tab_kasir:
             st.session_state.last_unknown = result["unknown_items"]
             if result["items"]:
                 merge_into_cart(result["items"])
-                st.rerun()
+            st.rerun()
 
     # Tampilkan hasil dengar terakhir
     if st.session_state.last_transcript:
-        st.caption(f"🗣️ **Terdengar:** \"{st.session_state.last_transcript}\"")
+        st.caption(f'🗣️ **Terdengar:** "{st.session_state.last_transcript}"')
 
     # === PERINGATAN PRODUK TIDAK ADA DI KATALOG (OOC) ===
     if st.session_state.last_unknown:
@@ -134,7 +148,7 @@ with tab_kasir:
         for unk in st.session_state.last_unknown:
             qty_unit = f"{unk['qty']} {unk['unit']}" if unk["unit"] != "-" else f"{unk['qty']}x"
             st.markdown(
-                f"- **{unk['spoken_item']}** ({qty_unit}) — tidak tersedia di katalog toko. "
+                f"* **{unk['spoken_item']}** ({qty_unit}): tidak tersedia di katalog toko. "
                 f"*(Apakah maksud Anda **{unk['closest_sku']}**?)*"
             )
 
@@ -159,10 +173,9 @@ with tab_kasir:
                 "Harga Satuan": st.column_config.NumberColumn("Harga (Rp)", format="Rp %d", disabled=True),
                 "Subtotal": st.column_config.NumberColumn("Subtotal (Rp)", format="Rp %d", disabled=True),
             },
-            key="cart_editor",
+            key=f"cart_editor_{st.session_state.reset_counter}",
         )
 
-        # Sinkronkan jika kasir mengedit jumlah atau menghapus baris
         updated_cart = []
         for _, row in edited_df.iterrows():
             if pd.isna(row["Produk"]) or pd.isna(row["Jumlah"]) or int(row["Jumlah"]) <= 0:
@@ -176,7 +189,10 @@ with tab_kasir:
                 "Harga Satuan": price_int,
                 "Subtotal": qty_int * price_int,
             })
-        st.session_state.cart = updated_cart
+
+        if updated_cart != st.session_state.cart:
+            st.session_state.cart = updated_cart
+            st.rerun()
 
         total_rp = sum(it["Subtotal"] for it in st.session_state.cart)
         st.metric(label="TOTAL TAGIHAN", value=format_rp(total_rp))
@@ -194,10 +210,7 @@ with tab_kasir:
             )
         with col2:
             if st.button("🗑️ Transaksi Baru (Reset)", use_container_width=True):
-                st.session_state.cart = []
-                st.session_state.last_transcript = ""
-                st.session_state.last_unknown = []
-                st.session_state.last_audio_hash = None
+                reset_transaction()
                 st.rerun()
 
 # ==========================================
@@ -213,3 +226,11 @@ with tab_katalog:
         rows.append({"Kode": c["sku_id"], "Nama Produk": c["name"], "Daftar Harga per Satuan": price_str})
 
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+
+    with st.expander("🔧 Info Sistem (Khusus Pengembang)"):
+        info = asr.model_info
+        st.write(f"**Sumber Model:** {info['source']}")
+        st.write(f"**Folder Aktif:** `{info['folder_name']}`")
+        st.write(f"**Ukuran `model.bin`:** {info['model_bin_mb']} MB ({info['compute_type']})")
+        st.write(f"**SHA-256 (`model.bin`):** `{info['sha256_short']}`")
+        st.caption(f"Path penuh: `{info['full_path']}`")
