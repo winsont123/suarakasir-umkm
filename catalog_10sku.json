@@ -1,0 +1,113 @@
+[
+  {
+    "sku_id": "SKU01",
+    "catalog_name": "Surya 12",
+    "category": "Rokok",
+    "written": "Surya 12",
+    "spoken": "surya dua belas",
+    "units": {
+      "Bks": 26000,
+      "Pak": 259000
+    }
+  },
+  {
+    "sku_id": "SKU02",
+    "catalog_name": "Djarum super",
+    "category": "Rokok",
+    "written": "Djarum Super",
+    "spoken": "djarum super",
+    "units": {
+      "Bks": 23500,
+      "Pak": 234000
+    }
+  },
+  {
+    "sku_id": "SKU03",
+    "catalog_name": "Kapal api mix",
+    "category": "Kopi",
+    "written": "Kapal Api Mix",
+    "spoken": "kapal api mix",
+    "units": {
+      "Rtg": 16500,
+      "Dus": 192000
+    }
+  },
+  {
+    "sku_id": "SKU04",
+    "catalog_name": "Abc Susu",
+    "category": "Kopi",
+    "written": "ABC Susu",
+    "spoken": "a be ce susu",
+    "units": {
+      "Rtg": 16500,
+      "Dus": 192000
+    }
+  },
+  {
+    "sku_id": "SKU05",
+    "catalog_name": "Aqua 600Ml",
+    "category": "Sembako",
+    "written": "Aqua 600 ml",
+    "spoken": "aqua enam ratus mili",
+    "units": {
+      "Btl": 2000,
+      "Dus": 45000
+    }
+  },
+  {
+    "sku_id": "SKU06",
+    "catalog_name": "HD Jumbo Beruang",
+    "category": "Plastik",
+    "written": "HD Jumbo Beruang",
+    "spoken": "ha de jumbo beruang",
+    "units": {
+      "Pak": 23000,
+      "Ikat": 110000
+    }
+  },
+  {
+    "sku_id": "SKU07",
+    "catalog_name": "Terigu Dragon Kemasan 1kg",
+    "category": "Sembako",
+    "written": "Terigu Dragon Kemasan 1 kg",
+    "spoken": "terigu dragon kemasan satu kilo",
+    "units": {
+      "Kg": 9000,
+      "Bal": 214000
+    }
+  },
+  {
+    "sku_id": "SKU08",
+    "catalog_name": "Bodrek",
+    "category": "Obat Obatan",
+    "written": "Bodrek",
+    "spoken": "bodrek",
+    "units": {
+      "Lbr": 4500,
+      "Pak": 9000,
+      "Bal": 102000
+    }
+  },
+  {
+    "sku_id": "SKU09",
+    "catalog_name": "Bodrek Migran",
+    "category": "Obat Obatan",
+    "written": "Bodrek Migran",
+    "spoken": "bodrek migran",
+    "units": {
+      "Lbr": 2500,
+      "Pak": 60000
+    }
+  },
+  {
+    "sku_id": "SKU10",
+    "catalog_name": "Oskadon SP",
+    "category": "Obat Obatan",
+    "written": "Oskadon SP",
+    "spoken": "oskadon es pe",
+    "units": {
+      "Lbr": 2500,
+      "Pak": 45000
+    }
+  }
+]
